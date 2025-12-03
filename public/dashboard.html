@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Weekly Wrapped</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Loading your weekly wrapped...</p>
+        </div>
+
+        <div id="content" style="display: none;">
+            <header class="dashboard-header">
+                <div class="user-info">
+                    <img id="profileImage" src="" alt="Profile" class="profile-image">
+                    <div>
+                        <h1 id="userName">Welcome!</h1>
+                        <p id="period" class="period"></p>
+                    </div>
+                </div>
+                <button class="logout-button" onclick="logout()">Logout</button>
+            </header>
+
+            <div class="email-subscription" id="emailSubscription">
+                <h2>📧 Get Your Weekly Wrapped via Email</h2>
+                <p>Receive your personalized music stats every Saturday at 2 PM!</p>
+                <div class="email-form">
+                    <input type="email" id="emailInput" placeholder="Enter your email" class="email-input">
+                    <button onclick="subscribeEmail()" class="subscribe-button">Subscribe</button>
+                </div>
+                <p id="subscriptionMessage" class="subscription-message"></p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🎵</div>
+                    <div class="stat-value" id="totalTracks">0</div>
+                    <div class="stat-label">Tracks Played</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⏱️</div>
+                    <div class="stat-value" id="listeningTime">0h 0m</div>
+                    <div class="stat-label">Listening Time</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🎤</div>
+                    <div class="stat-value" id="uniqueArtists">0</div>
+                    <div class="stat-label">Unique Artists</div>
+                </div>
+                <div class="stat-card genres-card">
+                    <div class="stat-icon">🎸</div>
+                    <div class="stat-label">Top Genres</div>
+                    <div id="topGenres" class="genres-list"></div>
+                </div>
+            </div>
+
+            <div class="content-grid">
+                <section class="tracks-section">
+                    <h2>Your Top Tracks This Week</h2>
+                    <div id="topTracks" class="tracks-list"></div>
+                </section>
+
+                <section class="artists-section">
+                    <h2>Your Top Artists This Week</h2>
+                    <div id="topArtists" class="artists-list"></div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userId = null;
+
+        async function loadWrappedData() {
+            const urlParams = new URLSearchParams(window.location.search);
+            userId = urlParams.get('userId');
+
+            if (!userId) {
+                window.location.href = '/';
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/weekly-wrapped?userId=${userId}`);
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch data');
+                }
+
+                const data = await response.json();
+                displayWrappedData(data);
+            } catch (error) {
+                console.error('Error loading wrapped data:', error);
+                alert('Failed to load your weekly wrapped. Please try logging in again.');
+                window.location.href = '/';
+            }
+        }
+
+        function displayWrappedData(data) {
+            // User info
+            document.getElementById('userName').textContent = `${data.user.displayName}'s Weekly Wrapped`;
+            document.getElementById('period').textContent = data.period;
+
+            if (data.user.profileImage) {
+                document.getElementById('profileImage').src = data.user.profileImage;
+            }
+
+            // Stats
+            document.getElementById('totalTracks').textContent = data.stats.totalTracks;
+            document.getElementById('listeningTime').textContent = data.stats.totalListeningTime;
+            document.getElementById('uniqueArtists').textContent = data.stats.uniqueArtists;
+
+            // Genres
+            const genresContainer = document.getElementById('topGenres');
+            if (data.stats.topGenres.length > 0) {
+                genresContainer.innerHTML = data.stats.topGenres
+                    .map(genre => `<span class="genre-tag">${genre}</span>`)
+                    .join('');
+            } else {
+                genresContainer.innerHTML = '<span class="genre-tag">No genres found</span>';
+            }
+
+            // Top Tracks
+            const tracksContainer = document.getElementById('topTracks');
+            tracksContainer.innerHTML = data.topTracks.map(track => `
+                <div class="track-item">
+                    <div class="track-rank">${track.rank}</div>
+                    <img src="${track.imageUrl || 'placeholder.png'}" alt="${track.name}" class="track-image">
+                    <div class="track-info">
+                        <div class="track-name">${track.name}</div>
+                        <div class="track-artist">${track.artist}</div>
+                    </div>
+                    <a href="${track.externalUrl}" target="_blank" class="play-button" title="Open in Spotify">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                    </a>
+                </div>
+            `).join('');
+
+            // Top Artists
+            const artistsContainer = document.getElementById('topArtists');
+            artistsContainer.innerHTML = data.topArtists.map(artist => `
+                <div class="artist-item">
+                    <div class="artist-rank">${artist.rank}</div>
+                    <img src="${artist.imageUrl || 'placeholder.png'}" alt="${artist.name}" class="artist-image">
+                    <div class="artist-info">
+                        <div class="artist-name">${artist.name}</div>
+                        <div class="artist-genres">
+                            ${artist.genres.map(g => `<span class="genre-tag-small">${g}</span>`).join(' ')}
+                        </div>
+                    </div>
+                    <a href="${artist.externalUrl}" target="_blank" class="view-button" title="Open in Spotify">
+                        View
+                    </a>
+                </div>
+            `).join('');
+
+            // Hide loading, show content
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+        }
+
+        async function subscribeEmail() {
+            const emailInput = document.getElementById('emailInput');
+            const messageElement = document.getElementById('subscriptionMessage');
+            const email = emailInput.value.trim();
+
+            if (!email || !email.includes('@')) {
+                messageElement.textContent = 'Please enter a valid email address';
+                messageElement.style.color = '#ff4444';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, email })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageElement.textContent = '✓ Subscribed! You\'ll receive your weekly wrapped every Saturday at 2 PM';
+                    messageElement.style.color = '#1DB954';
+                    emailInput.value = '';
+                } else {
+                    messageElement.textContent = data.error || 'Failed to subscribe';
+                    messageElement.style.color = '#ff4444';
+                }
+            } catch (error) {
+                console.error('Subscription error:', error);
+                messageElement.textContent = 'Failed to subscribe. Please try again.';
+                messageElement.style.color = '#ff4444';
+            }
+        }
+
+        function logout() {
+            if (userId) {
+                window.location.href = `/logout?userId=${userId}`;
+            } else {
+                window.location.href = '/';
+            }
+        }
+
+        // Load data on page load
+        window.addEventListener('DOMContentLoaded', loadWrappedData);
+    </script>
+</body>
+</html>
